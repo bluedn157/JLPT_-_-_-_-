@@ -52,7 +52,7 @@ function OpeningText(cp){
 			s.insert(0); //오프닝 타이틀
 			s.append("\x13\x19┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n");
 			s.append("\n\n");
-			s.append("\x13\x1EJLPT 일본어 어휘 발음 맞히기\n");
+			s.append("\x13\x1E일본어 필수 어휘 발음 맞히기\n");
 			s.append("\x13\x04맵 제작: 허릅숭이\n");
 			s.append("\x13\x04오픈소스 제작 : Avlos(갈대), 연개소문\n");
 			s.append("\n\n");
@@ -140,18 +140,25 @@ function OpeningText(cp){
 				if (ms.setNumber == 0) s.append("전체 문제 랜덤");
 				else s.append(ms.setNumber, "세트");
 				s.append(" \x1F▶ \x04(클릭: 다음)\n");
-				s.append("\x13\x11난이도를 선택하세요.\n");
-				for (var i = 0; i < 3; i++) {
-					s.append("\x13");
-					if (ms.difficulty == i) s.append("\x1F[*] ");
-					else s.append("\x05[ ] ");
-					if (i == 0) s.append("초급: \x07기본\x04 어휘 읽기\n");
-					else if (i == 1) s.append("고급: \x07어려운\x04 어휘 읽기\n");
-					else s.append("초급 + 고급: \x07모든\x04 어휘 읽기\n");
-				}
+				s.append("\x13\x11세트를 고른 뒤 설정완료를 클릭하세요.\n");
 				s.append("\x13\x1D설정완료\n");
+				// ===== [난이도 선택 주석] 시작: 난이도를 다시 쓰려면 위의 안내·설정완료 두 줄을 지우고 아래 주석을 푸세요. (클릭 판정은 openingMouse2의 [난이도 선택 주석]을 푸세요.) =====
+				// s.append("\x13\x11난이도를 선택하세요.\n");
+				// for (var i = 0; i < 3; i++) {
+				// 	s.append("\x13");
+				// 	if (ms.difficulty == i) s.append("\x1F[*] ");
+				// 	else s.append("\x05[ ] ");
+				// 	if (i == 0) s.append("초급: \x07기본\x04 어휘 읽기\n");
+				// 	else if (i == 1) s.append("고급: \x07어려운\x04 어휘 읽기\n");
+				// 	else s.append("초급 + 고급: \x07모든\x04 어휘 읽기\n");
+				// }
+				// s.append("\x13\x1D설정완료\n");
+				// ===== [난이도 선택 주석] 끝 =====
 				s.append("\x13\x19┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛");
+				// 위 화면은 7줄입니다. 앞 화면(11줄)의 글자가 남지 않도록 아래 4줄을 빈 줄로 덮어씁니다.
+				for (var blankRow = 0; blankRow < 4; blankRow++) {
 					s.append("\n\x13\x1F                                                        ");
+				}
 			}				//음악정답, 스킵기능 쪽 텍스트는 건드리지마시고, 힌트의 내용을 바꾸고 싶을 땐 위로 올라가서 settingName 변수에 있는 텍스트를 수정하세요.
 		}
 		if(IsUserCP()){s.DisplayAt(0);}
@@ -212,10 +219,10 @@ function openingMouse1(cp){  //곡설정
 	
 }
 
-function openingMouse2(cp){  // 난이도 선택 및 설정 완료
+function openingMouse2(cp){  // 세트 선택 및 설정 완료
 	fc.mouseTrack(cp);
 	const mmX, mmY = fc.mX[cp], fc.mY[cp];
-	// 4번째 줄(y = 4098 + (4 - 6) * 16 = 4066): 세트 선택. 왼쪽 절반은 이전, 오른쪽 절반은 다음입니다. (0번 = 전체 세트)
+	// 4번째 줄(y = 4098 + (4 - 6) * 16 = 4066): 세트 선택. 왼쪽 절반은 이전, 오른쪽 절반은 다음입니다. (0번 = 전체 문제 랜덤)
 	if (Deaths(cp, Exactly, 1, ms.MOUSE) && 3979 <= mmX && mmX <= 4223 && 4066 <= mmY && mmY <= 4077) {
 		if (mmX < 4101) {
 			if (ms.setNumber == 0) ms.setNumber = SetCount;
@@ -229,21 +236,24 @@ function openingMouse2(cp){  // 난이도 선택 및 설정 완료
 		foreach(p : EUDLoopPlayer('Human')){TextUpdate[p] = 1;}
 		return;
 	}
-	if (3979 <= mmX && mmX <= 4223) {
-		for (var i = 0; i < 3; i++) {
-			const rowTop = 4098 + i * 16;
-			if (rowTop <= mmY && mmY <= rowTop + 11) {
-				if (Deaths(cp, Exactly, 1, ms.MOUSE)) {
-					ms.difficulty = i;
-					SetDeaths(Force1, SetTo, 2, ms.EFFECT);
-					foreach(p : EUDLoopPlayer('Human')){TextUpdate[p] = 1;}
-				}
-				eprintln("\x1D( \x04", ptr2s(difficultyNames[i]), " 난이도 \x1D)");
-				return;
-			}
-		}
-	}
-	if(Deaths(cp, Exactly, 1, ms.MOUSE) && 3979 <= mmX && mmX <= 4223 && 4146 <= mmY && mmY <= 4157){
+	// ===== [난이도 선택 주석] 시작: 난이도를 다시 쓰려면 아래 주석을 풀고, 설정완료 버튼의 y 구간을 4146 ~ 4157(9번째 줄)로 되돌리세요. =====
+	// if (3979 <= mmX && mmX <= 4223) {
+	// 	for (var i = 0; i < 3; i++) {
+	// 		const rowTop = 4098 + i * 16;
+	// 		if (rowTop <= mmY && mmY <= rowTop + 11) {
+	// 			if (Deaths(cp, Exactly, 1, ms.MOUSE)) {
+	// 				ms.difficulty = i;
+	// 				SetDeaths(Force1, SetTo, 2, ms.EFFECT);
+	// 				foreach(p : EUDLoopPlayer('Human')){TextUpdate[p] = 1;}
+	// 			}
+	// 			eprintln("\x1D( \x04", ptr2s(difficultyNames[i]), " 난이도 \x1D)");
+	// 			return;
+	// 		}
+	// 	}
+	// }
+	// ===== [난이도 선택 주석] 끝 =====
+	// 6번째 줄(y = 4098 + (6 - 6) * 16 = 4098)의 설정완료 버튼
+	if(Deaths(cp, Exactly, 1, ms.MOUSE) && 3979 <= mmX && mmX <= 4223 && 4098 <= mmY && mmY <= 4109){
 		SetDeaths(Force1, SetTo, 4, ms.EFFECT);
 		fc.mouseSwitch(1);
 		foreach(p : EUDLoopPlayer('Human')){opening[p] += 1;}

@@ -24,8 +24,9 @@ import build_settings.MusicHint1; // = [...]
 import build_settings.MusicHint2; // = [...];
 import build_settings.MusicLength; // = [...];
 import build_settings.MusicAnswer; // = [...];
+import build_settings.QuestionVoices;  // 문제별 음성 번호 (0이면 음성 파일 없음)
 
-// JLPT 어휘 설정: 난이도 0=초급, 1=고급, 2=초급+고급
+// 일본어 어휘 설정: 난이도 0=초급, 1=고급, 2=초급+고급 (지금은 초급만 쓰므로 난이도 선택 화면은 주석 처리되어 있습니다.)
 var difficulty = 0;       // 기본 난이도: 초급
 var setNumber = 0;        // 문제 세트: 0 = 전체 세트, 1 이상 = 해당 번호의 세트
 var totalQuestions = 50;  // (사용하지 않음) 문제 수는 flashArithmetic.eps의 문제 은행으로 정해집니다.
@@ -36,6 +37,23 @@ const ANSWER	= $U("Jump Gate");
 const MUSIC	 = $U("Cantina");
 const MOUSE	 = $U("Cave-in");
 const EFFECT	= $U("Cave");
+
+//===========문제 음성 재생 관련=========================================================
+// flashArithmetic에서 플레이어마다 voiceQ[cp]에 재생할 문제 데이터 위치를 넣고 EFFECT에 7을 넣으면 EffectSound가 재생합니다.
+// 음성 파일은 build_settings.py가 맵에 "voice번호"라는 이름으로 넣어 둡니다. (BGM.eps와 같은 방식으로 이름을 만들어 재생합니다.)
+const voiceQ		= PVariable();
+const voiceBuf		= StringBuffer(64);
+
+// 문제 q의 음성을 현재 플레이어에게 재생합니다. 음성 파일이 없는 문제(번호 0)는 아무것도 하지 않습니다.
+function playVoice(q){
+	const voiceId = QuestionVoices[q];
+	if(voiceId != 0){
+		if(IsUserCP()){
+			dbstr_print(GetMapStringAddr(voiceBuf.StringIndex), "voice", voiceId);
+			voiceBuf.Play();
+		}
+	}
+}
 
 //엔딩멘트 부분입니다. 수정해서 쓰시면 됩니다.
 const EndingText1 = Db("\x13\x19┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓"); //상단 첫번째줄
@@ -61,5 +79,6 @@ function EffectSound(cp){
 		else if(value == 4){PlayWAV("skip_sound");}
 		else if(value == 5){PlayWAV("correct_sound");}
 		else if(value == 6){PlayWAV("buzzer");}
+		else if(value == 7){playVoice(voiceQ[cp]);}   // 문제 음성 (일본어 발음 → 한국어 뜻)
 	}   //효과음을 재생시키는 함수입니다. scm draft2에서 Sound Editor를 통해 사운드를 넣었다면,
 }	   //"staredit\\wav\\사운드이름.확장자"형식으로 수정해주시면 됩니다.

@@ -1,13 +1,18 @@
-// JLPT 일본어 어휘 발음 맞히기 모듈 (플래시 암산 모듈을 변형한 버전)
+// 일본어 필수 어휘 발음 맞히기 모듈 (플래시 암산 모듈을 변형한 버전)
 // - 4지선다 객관식, 개인전입니다. (선착순 없음)
 // - 각자 보기를 마우스 클릭으로만 고릅니다. 전원이 고르기 전까지는 바꿀 수 있습니다.
 // - 접속 중인 모든 플레이어가 선택을 마치면 정답을 공개합니다. (제한시간이 끝나도 공개)
 // - 누군가 "처음으로" 보기를 고를 때마다 남은 시간이 2초 줄어듭니다. (선택을 바꿀 때는 줄지 않습니다.)
 // - 정답 공개 화면에 단어의 뜻이 표시되고, 정답자는 각자 1점을 얻습니다.
-// - 난이도는 초급(0) / 고급(1) / 초급+고급(2) 세 가지입니다. 문제 질문 왼쪽에 그 문제의 난이도가 표시됩니다.
+// - 지금은 초급 문제만 씁니다. (난이도 선택 화면은 주석 처리해 두었고, 방장은 !세트 로 "세트"만 바꿀 수 있습니다.)
+//   난이도(초급(0) / 고급(1) / 초급+고급(2))를 다시 쓰려면 "[난이도 선택 주석]"이라고 적힌 곳을 찾아 주석을 풀면 됩니다.
+//   문제 질문 왼쪽에는 그 문제의 난이도가 표시됩니다.
+// - 정답을 공개하고 잠시 뒤에 그 문제의 음성(일본어 발음 → 한국어 뜻)이 한 번 재생됩니다. (음성 파일은 voice 폴더의 "번호.ogg")
+//   음성 파일이 없는 문제는 소리 없이 넘어갑니다.
 // - 틀린 문제는 자동으로, 맨 아래 줄의 [문제 저장] 버튼을 누른 문제는 직접 단어장에 저장됩니다. (다시 누르면 취소)
 // - 맵이 끝나면 각자 자신의 단어장(한자 [읽기] = 뜻)을 한 페이지에 5문제씩 볼 수 있습니다.
 //   페이지는 7번째 줄을 마우스로 클릭해서 넘깁니다. (왼쪽 이전 / 오른쪽 다음)
+//   단어장의 단어(2~6번째 줄)를 클릭하면 그 단어의 음성이 재생됩니다.
 // - 문제 순서와 보기 순서는 매번 무작위로 섞입니다.
 //
 // 문제 데이터는 이 파일이 아니라 Map/questions.csv 에서 관리합니다.
@@ -20,6 +25,7 @@ import build_settings.QuestionChoices;     // 문제당 보기 4개씩. 각 문�
 import build_settings.QuestionMeanings;    // 정답 공개 때 표시할 "단어 = 뜻"
 import build_settings.QuestionNotes;       // 오답 노트에 표시할 "단어 [읽기] = 뜻"
 import build_settings.QuestionLevels;      // 문제별 난이도 (0: 초급, 1: 고급)
+import build_settings.QuestionNumbers;     // 문제별 번호 (questions.csv의 번호 칸. 문제 화면에 [No.번호]로 표시)
 import build_settings.PoolFirst;           // (난이도, 세트)별 문제 구간의 첫 위치. 구간 번호 = 난이도 * SetStride + 세트 번호
 import build_settings.PoolCount;           // (난이도, 세트)별 문제 구간의 문제 수
 import build_settings.SetCount;            // 세트 개수 (세트 번호는 1 ~ SetCount, 0은 전체 세트)
@@ -41,11 +47,12 @@ const SAVE_X_MAX = 4223;
 const SAVE_Y_MIN = 4130;            // 8번째 줄 y = 4098 + (8 - 6) * 16
 const SAVE_Y_MAX = 4141;
 const NOTE_PER_PAGE = 5;            // 오답 노트 한 페이지에 보이는 문제 수
-const QUESTION_FRAMES = 1080;       // 선택 제한시간 30초
-const TIME_PENALTY_FRAMES = 36;     // 누군가 처음 선택할 때마다 줄어드는 시간 1초
-const RESULT_FRAMES = 180;          // 정답 공개 화면 5초
+const QUESTION_FRAMES = 720;       // 선택 제한시간 20초
+const TIME_PENALTY_FRAMES = 0;     // 누군가 처음 선택할 때마다 줄어드는 시간 0초
+const RESULT_FRAMES = 180;          // 정답 공개 화면 5초 (음성이 이보다 길면 이 값을 늘려 주세요.)
+const VOICE_DELAY_FRAMES = 36;      // 정답을 공개하고 음성이 시작되기까지 기다리는 시간 1초 (정답 효과음과 겹치지 않게 합니다.)
 const PAUSE_FRAMES = 36;            // 문제 시작 전 빈 화면 1초
-const GAME_QUESTIONS = 100;          // 한 판에 출제할 문제 수 (난이도의 문제 수가 이보다 적으면 전부 냅니다.)
+const GAME_QUESTIONS = 50;           // 한 판에 출제할 문제 수. 한 세트가 50문제입니다. (문제 수가 이보다 적으면 전부 냅니다.)
 const SHUFFLE_QUESTIONS = 1;        // 1이면 문제 순서를 섞고, 0이면 questions.csv에 적은 순서대로 냅니다.
 
 var gameStarted = 0;
@@ -53,6 +60,8 @@ var gamePhase = 0;       // 1: 문제/선택, 3: 정답 공개, 4: 종료, 6: �
 var frameTimer = 0;
 var questionNumber = 0;  // 현재 난이도 안에서의 문제 번호 (1부터)
 var levelTotal = 1;      // 현재 난이도의 문제 수
+var gameQuestions = GAME_QUESTIONS;   // 이번 판에 실제로 쓰는 한 판 문제 수 (처음에는 GAME_QUESTIONS, !전체 입력 시 전체 문제 수)
+var poolEnd = 0;                      // 마지막으로 문제 순서를 정했을 때 후보 문제가 끝나는 위치 (questionOrder 기준)
 var currentQ = 0;        // 현재 문제의 문제 데이터 위치
 var correctChoice = 0;   // 현재 문제의 정답 보기 번호 (섞인 뒤 기준, 1~4)
 var chosenCount = 0;     // 선택을 마친 플레이어 수
@@ -66,6 +75,8 @@ var difficultyMenuOpen = 0;
 var menuSet = 0;                    // 난이도 메뉴에서 고른 세트 (0: 전체 세트). 난이도를 클릭하면 적용됩니다.
 var poolAvail = 0;                  // 출제 후보로 모은 안 푼 문제 수
 var menuResumeSolvedQuestion = 0;
+var voiceDelay = 0;                 // 정답 공개 후 음성이 시작될 때까지 남은 프레임 (0이면 대기 중인 음성 없음)
+var voiceQ = 0;                     // 재생할 음성의 문제 데이터 위치
 const solved = EUDArray(MaxLevelCount);             // 정답을 공개한 문제 표시 (문제 데이터 위치 기준, 1이면 이미 푼 문제)
 var totalReveals = 0;               // 지금까지 정답을 공개한 문제 수 (단어장 제목의 "푼 문제"에 씁니다.)
 const wrongCount = EUDArray(7);                      // 플레이어별 틀린 문제 수
@@ -110,7 +121,7 @@ function shuffleQuestionOrder() {
     if (ms.difficulty != 1) addPool(0, base);   // 초급 또는 초급 + 고급
     if (ms.difficulty != 0) addPool(1, base);   // 고급 또는 초급 + 고급
     var avail = poolAvail;
-    if (base < GAME_QUESTIONS) remaining = GAME_QUESTIONS - base;
+    if (base < gameQuestions) remaining = gameQuestions - base;
     var picks = avail;
     if (picks > remaining) picks = remaining;
     if (SHUFFLE_QUESTIONS == 1) {
@@ -122,6 +133,38 @@ function shuffleQuestionOrder() {
         }
     }
     levelTotal = base + picks;
+    poolEnd = base + avail;
+}
+
+// [제작자용] !전체: 세트와 상관없이 전체 문제를 이번 판에 모두 냅니다. (세트는 "전체 문제 랜덤"으로 바뀝니다.)
+// 이미 푼 문제와 지금 문제(questionNumber번째까지)는 그대로 두고, 그 뒤를 안 푼 전체 문제로 새로 채워 섞습니다.
+// 메뉴(gamePhase 7)가 열려 있을 때는 값만 바꿔 두고, [적용]을 누를 때 새로 정해집니다.
+function extendToAllQuestions() {
+    gameQuestions = MaxLevelCount;
+    ms.setNumber = 0;
+    menuSet = 0;
+    if (gamePhase == 7) return;
+    var lockCount = questionNumber;
+    var skipQ = questionOrder[lockCount - 1];   // 지금 문제는 이미 자리가 있으므로 후보에서 뺍니다.
+    var count = 0;
+    for (var q = 0; q < MaxLevelCount; q++) {
+        if (solved[q] == 0 && q != skipQ) {
+            questionOrder[lockCount + count] = q;
+            count++;
+        }
+    }
+    var temp;
+    var rand;
+    if (SHUFFLE_QUESTIONS == 1) {
+        for (var j = 0; j < count; j++) {
+            rand = dwrand() % (count - j) + j;
+            temp = questionOrder[lockCount + j];
+            questionOrder[lockCount + j] = questionOrder[lockCount + rand];
+            questionOrder[lockCount + rand] = temp;
+        }
+    }
+    levelTotal = lockCount + count;
+    poolEnd = levelTotal;
 }
 
 // 이번 판의 문제 수와 문제 순서를 새로 정합니다.
@@ -192,6 +235,15 @@ function updateChoiceStatus() {
     }
     chosenCount = chosen;
     humanCount = humans;
+}
+
+// 접속 중인 모든 플레이어에게 문제 q의 음성을 재생합니다. (실제 재생은 MusicSetting의 EffectSound에서 각자 처리합니다.)
+// 음성 파일이 없는 문제는 소리가 나지 않을 뿐 오류는 나지 않습니다.
+function playVoiceAll(q) {
+    foreach (p : EUDLoopPlayer('Human')) {
+        ms.voiceQ[p] = q;
+        SetDeaths(p, SetTo, 7, ms.EFFECT);   // 7번 효과음 = 문제 음성
+    }
 }
 
 // 플레이어 p의 단어장에 현재 문제를 저장합니다. 이미 저장된 문제는 다시 저장하지 않습니다.
@@ -275,6 +327,8 @@ function revealResult() {
         }
     }
     resultCorrectCount = correct;
+    voiceQ = currentQ;
+    voiceDelay = VOICE_DELAY_FRAMES;   // 잠시 뒤에 음성(일본어 발음 → 한국어 뜻)을 재생합니다.
     gamePhase = 3;
     frameTimer = RESULT_FRAMES;
     fc.mouseSwitch(0);      // 정답 공개 화면에서도 [문제 저장] 클릭을 받기 위해 마우스 입력을 계속 활성화합니다.
@@ -311,6 +365,14 @@ function arithmeticSystem() {
     if (gameStarted == 0 || gamePhase == 4) return;
 
     if (frameTimer > 0) frameTimer--;
+
+    // 정답 공개 후 대기하던 음성을 재생할 시간이 되면 재생합니다.
+    if (voiceDelay > 0) {
+        voiceDelay--;
+        if (voiceDelay == 0) {
+            playVoiceAll(voiceQ);
+        }
+    }
 
     if (gamePhase == 1) {
         // 전원이 선택했거나 제한시간이 끝나면 정답을 공개합니다.
@@ -402,7 +464,7 @@ function chooseAnswer(cp, choice) {
 function arithmeticPlay(cp) {
     if (gameStarted == 0) return;
 
-    // !난이도(100007)는 방장에게 입력된 경우에만 실행합니다.
+    // !세트(100007)는 방장에게 입력된 경우에만 실행합니다. (난이도를 다시 쓸 때는 build.eds의 명령어 이름을 !난이도로 되돌리면 됩니다.)
     // 기존 !강퇴1~7(100000~100006) 명령어와 번호가 겹치지 않습니다.
     if (cp == fc.superUser && Deaths(cp, Exactly, 100007, ANSWER)) {
         SetDeaths(cp, SetTo, 0, ANSWER);
@@ -412,7 +474,15 @@ function arithmeticPlay(cp) {
         }
     }
 
-    // 난이도 선택은 방장만 할 수 있습니다.
+    // [제작자용 숨겨진 명령어] !전체(100008): 세트와 상관없이 전체 문제를 낼 수 있게 합니다. 화면 어디에도 안내하지 않습니다.
+    // 방장에게 입력된 경우에만 실행합니다. 방장 아닌 사람이 입력해도 쓰지 않습니다.
+    // !세트(100007), !강퇴1~7(100000~100006)과 번호가 겹치지 않습니다. 이름은 build.eds의 [chatEvent]에 있습니다.
+    if (cp == fc.superUser && Deaths(cp, Exactly, 100008, ANSWER)) {
+        SetDeaths(cp, SetTo, 0, ANSWER);
+        if (gamePhase != 4) extendToAllQuestions();
+    }
+
+    // 세트 선택은 방장만 할 수 있습니다. (난이도를 다시 쓰면 난이도 선택도 이 안에서 합니다.)
     if (difficultyMenuOpen == 1 && cp == fc.superUser) {
         // 메뉴 클릭 판정 좌표(4096, 4096 기준)가 맞도록 메뉴가 열려 있는 동안 방장 화면을 맵 중앙에 고정합니다.
         // (오프닝의 CenterView("Anywhere")와 같은 방식. 선택이 끝나면 다시 화면이 풀립니다.)
@@ -431,15 +501,21 @@ function arithmeticPlay(cp) {
             }
             SetDeaths(cp, SetTo, 2, ms.EFFECT);
         }
-        if (Deaths(cp, Exactly, 1, ms.MOUSE) && 3979 <= mmX && mmX <= 4223) {
-            for (var i = 0; i < 3; i++) {
-                const rowTop = 4082 + i * 16;   // 메뉴 보기는 화면의 5~7번째 줄
-                if (rowTop <= mmY && mmY <= rowTop + 11) {
-                    selectDifficulty(cp, i);
-                    break;
-                }
-            }
+        // 6번째 줄(y = 4098 + (6 - 6) * 16 = 4098)의 [적용] 버튼을 누르면 고른 세트로 적용됩니다. (난이도는 초급(0)으로 고정)
+        if (Deaths(cp, Exactly, 1, ms.MOUSE) && 3979 <= mmX && mmX <= 4223 && 4098 <= mmY && mmY <= 4109) {
+            selectDifficulty(cp, 0);
         }
+        // ===== [난이도 선택 주석] 시작: 난이도를 다시 쓰려면 위의 [적용] 버튼 if문을 지우고 아래 주석을 푸세요. =====
+        // if (Deaths(cp, Exactly, 1, ms.MOUSE) && 3979 <= mmX && mmX <= 4223) {
+        //     for (var i = 0; i < 3; i++) {
+        //         const rowTop = 4082 + i * 16;   // 메뉴 보기는 화면의 5~7번째 줄
+        //         if (rowTop <= mmY && mmY <= rowTop + 11) {
+        //             selectDifficulty(cp, i);
+        //             break;
+        //         }
+        //     }
+        // }
+        // ===== [난이도 선택 주석] 끝 =====
     }
 
     // 문제 진행 중: 화면을 맵 중앙에 고정하고, 보기 클릭을 읽습니다.
@@ -482,36 +558,61 @@ function arithmeticPlay(cp) {
             if (noteX < 4101) notePageMove(cp, 0);
             else notePageMove(cp, 1);
         }
+        // 단어장의 단어는 화면의 2~6번째 줄입니다. (y = 4098 + (r - 6) * 16 → 2번째 줄 4034, 3번째 줄 4050, ...)
+        // 단어를 클릭하면 그 단어의 음성(일본어 발음 → 한국어 뜻)을 재생합니다. 음성 파일이 없는 단어는 소리가 나지 않습니다.
+        if (Deaths(cp, Exactly, 1, ms.MOUSE) && 3979 <= noteX && noteX <= 4223) {
+            for (var e = 0; e < NOTE_PER_PAGE; e++) {
+                const entryTop = 4034 + e * 16;
+                if (entryTop <= noteY && noteY <= entryTop + 11) {
+                    const entryIdx = notePage[cp] * NOTE_PER_PAGE + e;
+                    if (entryIdx < wrongCount[cp]) {
+                        ms.voiceQ[cp] = wrongQ[cp * MaxLevelCount + entryIdx];
+                        SetDeaths(cp, SetTo, 7, ms.EFFECT);
+                    }
+                    break;
+                }
+            }
+        }
     }
 
     s.insert(0);
     if (gamePhase == 7) {
         // 채팅이 3줄 이상 보이도록 화면은 8줄까지만 씁니다.
-        // 1줄 ┏ / 2줄 안내 / 3줄 세트 선택 / 4줄 제목 / 5~7줄 난이도 / 8줄 ┗
+        // 1줄 ┏ / 2줄 안내 / 3줄 세트 선택 / 4줄 안내 / 5줄 안내 / 6줄 [적용] / 7줄 빈 줄 / 8줄 ┗
         s.append("\x13\x19┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓\n");
-        s.append("\x13", PColor(fc.superUser), PName(fc.superUser), "\x04님이 난이도 변경을 요청했습니다.\n");
+        s.append("\x13", PColor(fc.superUser), PName(fc.superUser), "\x04님이 세트 변경을 요청했습니다.\n");
         // 좌우 글자 수를 같게 해서 ◀ ▶가 화면 가운데를 기준으로 대칭이 되도록 합니다. (왼쪽 절반 클릭 = 이전, 오른쪽 절반 클릭 = 다음)
         s.append("\x13\x04(클릭: 이전) \x1F◀ \x07");
         if (menuSet == 0) s.append("전체 문제 랜덤");
         else s.append(menuSet, "세트");
         s.append(" \x1F▶ \x04(클릭: 다음)\n");
-        s.append("\x13\x11난이도를 클릭하면 적용됩니다.\n");
-        for (var i = 0; i < 3; i++) {
-            s.append("\x13");
-            if (ms.difficulty == i) s.append("\x1F[*] ");
-            else s.append("\x05[ ] ");
-            if (i == 0) s.append("초급: \x07기본\x04 어휘 읽기\n");
-            else if (i == 1) s.append("고급: \x07어려운\x04 어휘 읽기\n");
-            else s.append("초급 + 고급: \x07모든\x04 어휘 읽기\n");
-        }
+        s.append("\x13\x11세트를 고른 뒤 [적용]을 클릭하면 적용됩니다.\n");
+        s.append("\x13\x04안 푼 문제 중에서 출제됩니다.\n");
+        s.append("\x13\x1D[적용]\n");
+        s.append("\x13\x1F                                                        \n");
+        // ===== [난이도 선택 주석] 시작: 난이도를 다시 쓰려면 위의 안내 두 줄·[적용]·빈 줄(4~7번째 줄)을 지우고 아래 주석을 푸세요. =====
+        // s.append("\x13\x11난이도를 클릭하면 적용됩니다.\n");
+        // for (var i = 0; i < 3; i++) {
+        //     s.append("\x13");
+        //     if (ms.difficulty == i) s.append("\x1F[*] ");
+        //     else s.append("\x05[ ] ");
+        //     if (i == 0) s.append("초급: \x07기본\x04 어휘 읽기\n");
+        //     else if (i == 1) s.append("고급: \x07어려운\x04 어휘 읽기\n");
+        //     else s.append("초급 + 고급: \x07모든\x04 어휘 읽기\n");
+        // }
+        // ===== [난이도 선택 주석] 끝 =====
         s.append("\x13\x19┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛");
     }
     else if (gamePhase == 1) {
         // 채팅이 3줄 이상 보이도록 화면은 8줄까지만 씁니다.
         // 1줄 문제 번호·남은 시간·선택 현황 / 2줄 지시문 / 3줄 예문 / 4~7줄 보기 / 8줄 [문제 저장]
         s.append("\x13\x1E\x04문제 ", questionNumber, " / ", levelTotal, "   \x1F남은 시간: \x04", (frameTimer + 35) / 36, "초   \x1F선택 \x04", chosenCount, " / ", humanCount, "\n");
-        if (QuestionLevels[currentQ] == 0) s.append("\x13\x07[초급] \x11", ptr2s(questionPrompt), "\n");
-        else s.append("\x13\x08[고급] \x11", ptr2s(questionPrompt), "\n");
+        // 문제 번호 표시. (난이도 표시로 되돌리려면 아래 "[난이도 표시 주석]" 블록의 주석을 풀고 이 줄을 지우세요.)
+        s.append("\x13\x07[No.", QuestionNumbers[currentQ], "] \x11", ptr2s(questionPrompt), "\n");
+        // ===== [난이도 표시 주석] 시작 =====
+        // if (QuestionLevels[currentQ] == 0) s.append("\x13\x07[초급] \x11", ptr2s(questionPrompt), "\n");
+        // else s.append("\x13\x08[고급] \x11", ptr2s(questionPrompt), "\n");
+        // ===== [난이도 표시 주석] 끝 =====
         s.append("\x13\x04", ptr2s(QuestionSentences[currentQ]), "\n");
         for (var i = 0; i < 4; i++) {
             const num = i + 1;
@@ -567,7 +668,9 @@ function arithmeticPlay(cp) {
         // 단어장 (8줄): 1줄 제목 / 2~6줄 저장한 단어 5개 / 7줄 페이지 이동 / 8줄 빈 줄
         // 틀린 문제가 없으면 1줄 제목 / 2줄 안내 / 나머지 빈 줄
         const wc = wrongCount[cp];
-        s.append("\x13\x1E단어장 \x04- 저장한 단어 \x07", wc, "\x04개 / 푼 문제 ", totalReveals, "\n");
+        s.append("\x13\x1E단어장 \x04- 저장한 단어 \x07", wc, "\x04개 / 푼 문제 ", totalReveals);
+        if (wc > 0) s.append("  \x1F(단어 클릭: 발음)");
+        s.append("\n");
         if (wc == 0) {
             s.append("\x13\x07저장한 단어가 없습니다!");
             appendBlankRows(5);
